@@ -159,10 +159,14 @@ jobs:
           echo "✅ Stub jar created"
 
       # 5. Собираем через системный Gradl
+      - name: Setup Gradle 8.4
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
       - name: Build with Gradle
-        run: |
-          gradle wrapper --gradle-version 8.4
-          ./gradlew assembleRelease extractDex --no-daemon
+        run: gradle assembleRelease extractDex --no-daemon
+
 
       # 6. Создаём actual.json с версией
       - name: Generate actual.json
