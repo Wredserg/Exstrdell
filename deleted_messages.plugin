@@ -1,28 +1,28 @@
 import os
 import urllib.request
 from base_plugin import BasePlugin, MenuItemData, MenuItemType
-from ui.settings import Header, Switch, Input, Divider
+from ui.settings import Header, Switch, Input, Divider, Text
 from android_utils import log
 from client_utils import get_last_fragment
 from org.telegram.messenger import ApplicationLoader
 from dalvik.system import DexClassLoader
-from java import jclass
 
 __id__ = "deleted_messages"
 __name__ = "Deleted Messages"
 __description__ = "Сохраняет и показывает удалённые сообщения в чатах"
 __author__ = "Wredserg"
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 __icon__ = "msg_delete"
 __min_version__ = "11.9.0"
 
-DEX_URL = "https://githubusercontent.com"
+DEX_URL = "https://raw.githubusercontent.com/Wredserg/Exstrdell/refs/heads/main/outputs/deleted-messages.dex"
 
 
 class DeletedMessagesPlugin(BasePlugin):
     def __init__(self):
         super().__init__()
         self.dex_instance = None
+        self.status_text = "Инициализация..."
 
     def _get_dex_path(self):
         ctx = ApplicationLoader.applicationContext
@@ -35,7 +35,7 @@ class DeletedMessagesPlugin(BasePlugin):
 
     def _load_dex_engine(self):
         dex_path, opt_dir = self._get_dex_path()
-        if not os.path.exists(dex_path) or os.path.getsize(dex_path) == 0:
+        if not os.path.exists(dex_path) or os.path.getsize(dex_path) < 1000:
             self._download_dex(dex_path)
 
         try:
@@ -49,20 +49,22 @@ class DeletedMessagesPlugin(BasePlugin):
         get_instance = main_cls.getMethod("getInstance")
         self.dex_instance = get_instance.invoke(None)
         self.dex_instance.start()
+        self.status_text = "✅ Движок запущен"
 
     def on_plugin_load(self):
+        self.add_menu_item(
+            MenuItemData(
+                menu_type=MenuItemType.CHAT_ACTION_MENU,
+                text="Удалённые сообщения",
+                icon="msg_delete",
+                on_click=self._open_deleted_sheet,
+            )
+        )
         try:
             self._load_dex_engine()
-            self.add_menu_item(
-                MenuItemData(
-                    menu_type=MenuItemType.CHAT_ACTION_MENU,
-                    text="Удалённые сообщения",
-                    icon="msg_delete",
-                    on_click=self._open_deleted_sheet,
-                )
-            )
             log("[DeletedMessages] DEX engine started")
         except Exception as e:
+            self.status_text = f"❌ Ошибка: {e}"
             log(f"[DeletedMessages] Load error: {e}")
 
     def on_plugin_unload(self):
@@ -96,6 +98,7 @@ class DeletedMessagesPlugin(BasePlugin):
                 os.remove(dex_path)
             self._load_dex_engine()
         except Exception as e:
+            self.status_text = f"❌ Ошибка обновления: {e}"
             log(f"[DeletedMessages] Update error: {e}")
 
     def _clear_cache(self, view):
@@ -107,6 +110,9 @@ class DeletedMessagesPlugin(BasePlugin):
 
     def create_settings(self):
         return [
+            Header(text="Статус"),
+            Text(text=self.status_text),
+            Divider(),
             Header(text="Основные настройки"),
             Switch(
                 key="notify_delete",
