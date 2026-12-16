@@ -158,10 +158,10 @@ jobs:
           jar cf app/libs/telegram-stub.jar -C stub_classes . 2>/dev/null || true
           echo "✅ Stub jar created"
 
-      # 5. Даём права Gradle и собираем
+      # 5. Собираем через системный Gradl
       - name: Build with Gradle
         run: |
-          chmod +x gradlew
+          gradle wrapper --gradle-version 8.4
           ./gradlew assembleRelease extractDex --no-daemon
 
       # 6. Создаём actual.json с версией
