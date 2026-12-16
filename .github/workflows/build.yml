@@ -40,6 +40,15 @@ jobs:
           }
           EOF
 
+          cat > stub_src/org/telegram/messenger/LocaleController.java << 'EOF'
+          package org.telegram.messenger;
+          public class LocaleController {
+              public static String getString(String key, int res) { return key; }
+              public static String getString(int res) { return ""; }
+              public static String formatString(String key, int res, Object... args) { return key; }
+          }
+          EOF
+
           cat > stub_src/org/telegram/messenger/ApplicationLoader.java << 'EOF'
           package org.telegram.messenger;
           import android.content.Context;
