@@ -1,16 +1,51 @@
-// build.gradle (Project level)
-buildscript {
-    ext.kotlin_version = '1.9.22'
-    repositories {
-        google()
-        mavenCentral()
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'ni.deleted.messages'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "ni.deleted.messages"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
     }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:8.2.2'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
     }
 }
 
-allprojects {
+dependencies {
+    compileOnly files('libs/telegram-stub.jar')
+}
 
+tasks.register('extractDex') {
+    dependsOn 'assembleRelease'
+    doLast {
+        def apkFile = fileTree("${buildDir}/outputs/apk/release").include('*.apk').singleFile
+        def outDir = file("${rootDir}/outputs")
+        outDir.mkdirs()
+        copy {
+            from zipTree(apkFile)
+            include 'classes.dex'
+            into outDir
+            rename { 'deleted-messages.dex' }
+        }
+    }
 }
