@@ -1,0 +1,165 @@
+import os
+import urllib.request
+from base_plugin import BasePlugin, MenuItemData, MenuItemType
+from ui.settings import Header, Switch, Input, Divider
+from android_utils import log
+from client_utils import get_last_fragment
+from org.telegram.messenger import ApplicationLoader
+from dalvik.system import DexClassLoader
+from java import jclass
+
+__id__ = "deleted_messages"
+__name__ = "Deleted Messages"
+__description__ = "Сохраняет и показывает удалённые сообщения в чатах"
+__author__ = "Wredserg"
+__version__ = "1.0.0"
+__icon__ = "msg_delete"
+__min_version__ = "11.9.0"
+
+DEX_URL = "https://githubusercontent.com"
+
+
+class DeletedMessagesPlugin(BasePlugin):
+    def __init__(self):
+        super().__init__()
+        self.dex_instance = None
+
+    def _get_dex_path(self):
+        ctx = ApplicationLoader.applicationContext
+        base_dir = os.path.join(ctx.getFilesDir().getAbsolutePath(), "deleted_msg_dex")
+        os.makedirs(base_dir, exist_ok=True)
+        return os.path.join(base_dir, "deleted-messages.dex"), base_dir
+
+    def _download_dex(self, dex_path):
+        urllib.request.urlretrieve(DEX_URL, dex_path)
+
+    def _load_dex_engine(self):
+        dex_path, opt_dir = self._get_dex_path()
+        if not os.path.exists(dex_path) or os.path.getsize(dex_path) == 0:
+            self._download_dex(dex_path)
+
+        try:
+            os.chmod(dex_path, 0o444)
+        except Exception:
+            pass
+
+        ctx = ApplicationLoader.applicationContext
+        loader = DexClassLoader(dex_path, opt_dir, None, ctx.getClassLoader())
+        main_cls = loader.loadClass("ni.deleted.messages.Main")
+        get_instance = main_cls.getMethod("getInstance")
+        self.dex_instance = get_instance.invoke(None)
+        self.dex_instance.start()
+
+    def on_plugin_load(self):
+        try:
+            self._load_dex_engine()
+            self.add_menu_item(
+                MenuItemData(
+                    menu_type=MenuItemType.CHAT_ACTION_MENU,
+                    text="Удалённые сообщения",
+                    icon="msg_delete",
+                    on_click=self._open_deleted_sheet,
+                )
+            )
+            log("[DeletedMessages] DEX engine started")
+        except Exception as e:
+            log(f"[DeletedMessages] Load error: {e}")
+
+    def on_plugin_unload(self):
+        try:
+            if self.dex_instance is not None:
+                self.dex_instance.onUnload()
+        except Exception as e:
+            log(f"[DeletedMessages] Unload error: {e}")
+
+    def _open_deleted_sheet(self, context):
+        try:
+            if self.dex_instance is not None:
+                fragment = get_last_fragment()
+                self.dex_instance.showDeletedSheet(fragment)
+        except Exception as e:
+            log(f"[DeletedMessages] Sheet error: {e}")
+
+    def _sync_setting(self, setter_name, value):
+        try:
+            if self.dex_instance is not None:
+                getattr(self.dex_instance, setter_name)(value)
+        except Exception as e:
+            log(f"[DeletedMessages] Setting error ({setter_name}): {e}")
+
+    def _update_dex(self, view):
+        try:
+            if self.dex_instance is not None:
+                self.dex_instance.onUnload()
+            dex_path, _ = self._get_dex_path()
+            if os.path.exists(dex_path):
+                os.remove(dex_path)
+            self._load_dex_engine()
+        except Exception as e:
+            log(f"[DeletedMessages] Update error: {e}")
+
+    def _clear_cache(self, view):
+        try:
+            if self.dex_instance is not None:
+                self.dex_instance.clearAll()
+        except Exception as e:
+            log(f"[DeletedMessages] Clear error: {e}")
+
+    def create_settings(self):
+        return [
+            Header(text="Основные настройки"),
+            Switch(
+                key="notify_delete",
+                text="Уведомлять при удалении",
+                subtext="Показывать всплывающее уведомление при удалении сообщения",
+                default=False,
+                on_change=lambda val: self._sync_setting("setNotifyOnDelete", bool(val)),
+            ),
+            Switch(
+                key="show_sender",
+                text="Показывать отправителя",
+                default=True,
+                on_change=lambda val: self._sync_setting("setShowSender", bool(val)),
+            ),
+            Switch(
+                key="show_time",
+                text="Показывать время отправки и удаления",
+                default=True,
+                on_change=lambda val: self._sync_setting("setShowTime", bool(val)),
+            ),
+            Switch(
+                key="show_media",
+                text="Показывать тип медиа",
+                default=True,
+                on_change=lambda val: self._sync_setting("setShowMedia", bool(val)),
+            ),
+            Divider(),
+            Header(text="Лимиты кеша"),
+            Input(
+                key="max_per_chat",
+                text="Максимум сообщений на чат",
+                default="200",
+                on_change=lambda val: self._sync_setting("setMaxPerChat", int(val) if str(val).isdigit() else 200),
+            ),
+            Input(
+                key="max_preview",
+                text="Максимум символов в превью",
+                default="300",
+                on_change=lambda val: self._sync_setting("setMaxPreviewChars", int(val) if str(val).isdigit() else 300),
+            ),
+            Divider(),
+            Header(text="Управление"),
+            Switch(
+                key="trigger_update_dex",
+                text="Обновить DEX с GitHub",
+                subtext="Переключить, чтобы принудительно скачать свежий deleted-messages.dex",
+                default=False,
+                on_change=self._update_dex,
+            ),
+            Switch(
+                key="trigger_clear_cache",
+                text="Очистить весь кеш удалённых",
+                default=False,
+                on_change=self._clear_cache,
+            ),
+        ]
