@@ -21,10 +21,6 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      # 3. Ставим Android SDK
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       # 4. Генерируем заглушку telegram-stub.jar
       #    (нужна только для компиляции — в рантайме классы уже есть в Exteragram)
       - name: Generate Telegram stub jar
